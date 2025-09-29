@@ -1,0 +1,53 @@
+# Copyright 2025 dah4k
+# SPDX-License-Identifier: EPL-2.0
+
+FROM opensuse/leap:15.6
+
+## Restore man-pages and other documentation
+RUN sed -i 's/^rpm.install.excludedocs.*/rpm.install.excludedocs = no/' /etc/zypp/zypp.conf
+
+RUN zypper --quiet --non-interactive refresh \
+ && zypper --quiet --non-interactive install --no-recommends \
+        binutils-gold \
+        cargo \
+        dust \
+        erlang \
+        erlang-rebar3 \
+        fd \
+        gcc \
+        git \
+        jq \
+        make \
+        man \
+        man-pages \
+        man-pages-posix \
+        ripgrep \
+        rust \
+        vim \
+        vim-data \
+ && zypper --quiet --non-interactive clean
+
+# Add user lucy
+RUN useradd -u 1001 -ms /bin/bash -d /home/lucy -g root lucy
+USER lucy
+
+WORKDIR /home/lucy/src
+
+RUN git clone https://github.com/gleam-lang/gleam
+
+WORKDIR /home/lucy/src/gleam
+
+# HACK: Increase indent from 2-spaces to 4-spaces.  See Also:
+# - https://github.com/gleam-lang/gleam/discussions/3633
+# - https://github.com/Goldenlion5648/gleam/
+RUN sed -i 's/^const INDENT: isize = 2;/const INDENT: isize = 4;/' \
+    compiler-core/src/docs/printer.rs \
+    compiler-core/src/format.rs \
+    compiler-core/src/javascript.rs \
+    compiler-core/src/type_/pretty.rs
+
+RUN make install
+
+ENV \
+    PATH="/home/lucy/.cargo/bin:$PATH" \
+    PS1="\033[0;34m\A 💀 \033[0;31m\u@\h\033[0m:\w\n% "
